@@ -1,13 +1,15 @@
-
 from dash import Dash, html, dcc, Input, Output
 import plotly.express as px
-from tina_revenue import get_revenue_data
+from prototypes.tina_revenue import get_revenue_data
 
+# Load data
 df = get_revenue_data()
 months = sorted(df["month"].unique())
 
+# Initialize Dash
 app = Dash(__name__)
 
+# Dashboard layout
 app.layout = html.Div([
     html.H2("2025 Monthly Product Revenue"),
 
@@ -16,12 +18,12 @@ app.layout = html.Div([
     dcc.Dropdown(
         id="month-dropdown",
         options=[
-            {"label": "All Months", "value": "all"}
+            {"label": "All Months", "value": "All"}
         ] + [
             {"label": month, "value": month}
             for month in months
         ],
-        value="all",
+        value="All",
         clearable=False
     ),
 
@@ -32,15 +34,11 @@ app.layout = html.Div([
 ])
 
 
-@app.callback(
-    Output("revenue-chart", "figure"),
-    Input("month-dropdown", "value"),
-    Input("revenue-chart", "hoverData")
-)
-def update_chart(selected_month, hover_data):
+# Create revenue figure
+def create_revenue_figure(selected_month, hover_data=None):
 
     # Filter by selected month
-    if selected_month == "all":
+    if selected_month.lower() == "all":
         filtered_df = (
             df.groupby(
                 ["product_id", "product_name"],
@@ -104,6 +102,7 @@ def update_chart(selected_month, hover_data):
         height=550
     )
 
+    # Hover information
     fig.update_traces(
         hovertemplate=(
             "<b>%{y}</b><br>"
@@ -115,5 +114,16 @@ def update_chart(selected_month, hover_data):
     return fig
 
 
+# Update chart
+@app.callback(
+    Output("revenue-chart", "figure"),
+    Input("month-dropdown", "value"),
+    Input("revenue-chart", "hoverData")
+)
+def update_chart(selected_month, hover_data):
+    return create_revenue_figure(selected_month, hover_data)
+
+
+# Run application
 if __name__ == "__main__":
     app.run(debug=True)

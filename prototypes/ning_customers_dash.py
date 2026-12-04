@@ -1,7 +1,7 @@
 
 from dash import Dash, html, dcc, dash_table, Input, Output
 import plotly.express as px
-from ning_customers import (
+from prototypes.ning_customers import (
     get_spend_data,
     get_customer_spend,
     get_spend_range_summary,
@@ -60,12 +60,8 @@ app.layout = html.Div([
 ])
 
 
-# Update chart when the selected month changes
-@app.callback(
-    Output("spend-chart", "figure"),
-    Input("spend-month-dropdown", "value")
-)
-def update_chart(selected_month):
+# Create customer spending figure
+def create_customer_figure(selected_month):
 
     # Total spend per customer for the selected month
     customers = get_customer_spend(df, selected_month)
@@ -112,14 +108,8 @@ def update_chart(selected_month):
     return fig
 
 
-# Show customers of the clicked bar
-@app.callback(
-    Output("spend-table", "data"),
-    Output("spend-table-title", "children"),
-    Input("spend-chart", "clickData"),
-    Input("spend-month-dropdown", "value")
-)
-def update_table(click_data, selected_month):
+# Create customer details table
+def create_customer_table(click_data, selected_month):
 
     if click_data is None:
         return [], "Click a bar to see its customers"
@@ -131,7 +121,28 @@ def update_table(click_data, selected_month):
     customers = customers.astype({"customer_id": str})
 
     title = f"Customers in '{selected_range}' ({len(customers):,})"
+
     return customers[["customer_id", "total_spend"]].to_dict("records"), title
+
+
+# Update chart when the selected month changes
+@app.callback(
+    Output("spend-chart", "figure"),
+    Input("spend-month-dropdown", "value")
+)
+def update_chart(selected_month):
+    return create_customer_figure(selected_month)
+
+
+# Update table when a bar is clicked
+@app.callback(
+    Output("spend-table", "data"),
+    Output("spend-table-title", "children"),
+    Input("spend-chart", "clickData"),
+    Input("spend-month-dropdown", "value")
+)
+def update_table(click_data, selected_month):
+    return create_customer_table(click_data, selected_month)
 
 
 # Run application

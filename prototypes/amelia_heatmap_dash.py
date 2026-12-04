@@ -1,6 +1,7 @@
+
 from dash import Dash, html, dcc, Input, Output
 import plotly.graph_objects as go
-from amelia_heatmap import get_pair_data, get_pairs, get_pair_matrix
+from prototypes.amelia_heatmap import get_pair_data, get_pairs, get_pair_matrix
 
 # Load data
 df = get_pair_data()
@@ -31,28 +32,29 @@ app.layout = html.Div([
 ])
 
 
-# Update heatmap when the selected month changes
-@app.callback(
-    Output("pairs-heatmap", "figure"),
-    Input("pairs-month-dropdown", "value")
-)
-def update_heatmap(selected_month):
+# Create heatmap figure
+def create_heatmap_figure(selected_month):
 
     month_text = "All Months" if selected_month == "All" else selected_month
     matrix = get_pair_matrix(get_pairs(df, selected_month))
 
-    # No pairs in this month: show a message instead of an empty chart
+    # No pairs in this month
     if matrix.empty:
         fig = go.Figure()
         fig.add_annotation(
             text=f"No transactions with 2+ products in {month_text}",
-            showarrow=False, font={"size": 16}
+            showarrow=False,
+            font={"size": 16}
         )
         fig.update_xaxes(visible=False)
         fig.update_yaxes(visible=False)
-        fig.update_layout(template="plotly_white", height=550)
+        fig.update_layout(
+            template="plotly_white",
+            height=550
+        )
         return fig
 
+    # Create heatmap
     fig = go.Figure(go.Heatmap(
         z=matrix.values,
         x=matrix.columns,
@@ -63,16 +65,27 @@ def update_heatmap(selected_month):
         hovertemplate="%{y} + %{x}<br>%{z} transactions<extra></extra>"
     ))
 
+    # Chart layout
     fig.update_layout(
         title=f"Product Pairs Bought Together ({month_text})",
         template="plotly_white",
         height=650,
         margin={"l": 260, "b": 200}
     )
+
     fig.update_yaxes(autorange="reversed")
     fig.update_xaxes(tickangle=-40)
 
     return fig
+
+
+# Update heatmap when the selected month changes
+@app.callback(
+    Output("pairs-heatmap", "figure"),
+    Input("pairs-month-dropdown", "value")
+)
+def update_heatmap(selected_month):
+    return create_heatmap_figure(selected_month)
 
 
 # Run application
