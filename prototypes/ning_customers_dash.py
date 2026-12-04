@@ -1,4 +1,4 @@
-from dash import Dash, html, dcc, dash_table, Input, Output
+from dash import Dash, html, dcc, dash_table, Input, Output, callback
 import plotly.express as px
 from ning_customers import (
     get_spend_data,
@@ -13,11 +13,16 @@ df = get_spend_data()
 # Available months ("All" = whole year)
 months = ["All"] + sorted(df["month"].unique())
 
-# Colors for the three spend ranges (light = low spend, dark = high spend)
-RANGE_COLORS = {
-    "Under $50": "#8ecae6",
-    "$50 - $100": "#219ebc",
-    "Over $100": "#023047",
+# Colors for the spend ranges (light = low spend, dark = high spend)
+COLORS = ["#a9d6e5", "#61a5c2", "#2c7da0", "#013a63"]
+RANGE_COLORS = dict(zip(SPEND_RANGES, COLORS))
+
+NOTE_STYLE = {
+    "backgroundColor": "#f5f7fa",
+    "borderLeft": "4px solid #2c7da0",
+    "padding": "10px 14px",
+    "margin": "10px 0",
+    "fontSize": "14px",
 }
 
 # Initialize Dash
@@ -26,6 +31,21 @@ app = Dash(__name__)
 # Dashboard layout
 app.layout = html.Div([
     html.H2("How Many Customers Fall into Each Spend Range?"),
+
+    # Explanatory note
+    html.Div([
+        html.P(
+            "Each customer's purchases are added up to get their total spend, "
+            "then the customer is placed into one spend range. "
+            "This shows whether most customers are low, medium or high spenders.",
+            style={"margin": "0 0 6px 0"}
+        ),
+        html.P(
+            "How to use: choose a month, switch between number and % of customers, "
+            "hover over a bar for details, and click a bar to list its customers below.",
+            style={"margin": "0"}
+        ),
+    ], style=NOTE_STYLE),
 
     html.Label("Select Month"),
 
@@ -53,7 +73,18 @@ app.layout = html.Div([
         inline=True
     ),
 
+        html.P(
+        "Tip: click any bar to see the list of customers in that range.",
+        style={"fontWeight": "bold", "color": "#2c7da0", "margin": "12px 0 0 0"}
+    ),
+
     dcc.Graph(id="spend-chart"),
+
+    html.P(
+        "Note: each range includes its lower amount "
+        "(e.g. a customer who spent exactly $100 is in \"$100 - $200\").",
+        style={"fontSize": "12px", "color": "#666"}
+    ),
 
     html.H4(id="spend-table-title"),
 
@@ -72,7 +103,7 @@ app.layout = html.Div([
 
 
 # Update chart when the month or display mode changes
-@app.callback(
+@callback(
     Output("spend-chart", "figure"),
     Input("spend-month-dropdown", "value"),
     Input("spend-mode", "value")
@@ -126,7 +157,7 @@ def update_chart(selected_month, mode):
 
 
 # Show customers of the clicked bar
-@app.callback(
+@callback(
     Output("spend-table", "data"),
     Output("spend-table-title", "children"),
     Input("spend-chart", "clickData"),

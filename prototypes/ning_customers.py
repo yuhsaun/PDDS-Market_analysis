@@ -6,8 +6,10 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = BASE_DIR / "data" / "supermarket_2025.db"
 
-# Spend ranges in display order
-SPEND_RANGES = ["Under $50", "$50 - $100", "Over $100"]
+# Spend ranges (change these numbers to adjust the bins)
+# Each range includes its lower number: e.g. exactly $100 is in "$100 - $200"
+SPEND_BINS = [0, 50, 100, 200, float("inf")]
+SPEND_RANGES = ["Under $50", "$50 - $100", "$100 - $200", "Over $200"]
 
 
 # Retrieve monthly spend for each customer
@@ -45,10 +47,13 @@ def get_customer_spend(df, month="All"):
     )
     customers["total_spend"] = customers["total_spend"].round(2)
 
-    # Under 50 / 50 to 100 (including 50 and 100) / over 100
-    customers["spend_range"] = "Over $100"
-    customers.loc[customers["total_spend"] <= 100, "spend_range"] = "$50 - $100"
-    customers.loc[customers["total_spend"] < 50, "spend_range"] = "Under $50"
+    # Put each customer into a spend range
+    customers["spend_range"] = pd.cut(
+        customers["total_spend"].clip(lower=0),
+        bins=SPEND_BINS,
+        labels=SPEND_RANGES,
+        right=False,
+    ).astype(str)
 
     return customers.sort_values("total_spend", ascending=False)
 
@@ -79,3 +84,6 @@ if __name__ == "__main__":
     customers = get_customer_spend(df)
     print(customers)
     print(get_spend_range_summary(customers))
+
+    # Check how total spend is spread, to help choose the bins
+    print(customers["total_spend"].describe())
