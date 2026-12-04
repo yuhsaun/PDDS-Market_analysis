@@ -1,3 +1,4 @@
+
 from dash import Dash, html, dcc, dash_table, Input, Output
 import plotly.express as px
 from ning_customers import (
@@ -13,7 +14,7 @@ df = get_spend_data()
 # Available months ("All" = whole year)
 months = ["All"] + sorted(df["month"].unique())
 
-# Colors for the three spend ranges (light = low spend, dark = high spend)
+# Colors for the three spend ranges
 RANGE_COLORS = {
     "Under $50": "#8ecae6",
     "$50 - $100": "#219ebc",
@@ -41,18 +42,6 @@ app.layout = html.Div([
 
     html.Br(),
 
-    html.Label("Show as"),
-
-    dcc.RadioItems(
-        id="spend-mode",
-        options=[
-            {"label": " Number of customers", "value": "customers"},
-            {"label": " % of customers", "value": "percent"},
-        ],
-        value="customers",
-        inline=True
-    ),
-
     dcc.Graph(id="spend-chart"),
 
     html.H4(id="spend-table-title"),
@@ -71,35 +60,33 @@ app.layout = html.Div([
 ])
 
 
-# Update chart when the month or display mode changes
+# Update chart when the selected month changes
 @app.callback(
     Output("spend-chart", "figure"),
-    Input("spend-month-dropdown", "value"),
-    Input("spend-mode", "value")
+    Input("spend-month-dropdown", "value")
 )
-def update_chart(selected_month, mode):
+def update_chart(selected_month):
 
     # Total spend per customer for the selected month
     customers = get_customer_spend(df, selected_month)
     summary = get_spend_range_summary(customers)
 
     month_text = "All Months" if selected_month == "All" else selected_month
-    y_label = "% of Customers" if mode == "percent" else "Number of Customers"
 
     # Create bar chart
     fig = px.bar(
         summary,
         x="spend_range",
-        y=mode,
+        y="customers",
         color="spend_range",
         color_discrete_map=RANGE_COLORS,
-        text_auto=".1f" if mode == "percent" else True,
+        text_auto=True,
         custom_data=["customers", "percent", "avg_spend"],
         title=f"Customers by Total Spend ({month_text}) - "
               f"{len(customers):,} customers",
         labels={
             "spend_range": "Total Spend per Customer",
-            mode: y_label
+            "customers": "Number of Customers"
         }
     )
 
