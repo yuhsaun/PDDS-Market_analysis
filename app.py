@@ -164,50 +164,28 @@ def update_dashboard(selected_month):
     # Market Basket Heatmap
     # -----------------------------
 
+    # Fit the heatmap into the dashboard (labels, hover text and colours
+    # are set in prototypes/amelia_heatmap_dash.py)
     heatmap_fig.update_layout(
-        height=400,
-        margin={"l": 20, "r": 30, "t": 50, "b": 20},
+        height=470,
+        margin={"l": 20, "r": 30, "t": 70, "b": 20},
         title_font_size=16
     )
 
-    # Shorten product names on the Y-axis
-    if len(heatmap_fig.data) > 0:
-
-        product_names = list(heatmap_fig.data[0].y)
-
-        short_names = [
-            name[:18] + "..." if len(name) > 18 else name
-            for name in product_names
-        ]
-
-        heatmap_fig.update_yaxes(
-            tickmode="array",
-            tickvals=product_names,
-            ticktext=short_names,
-            tickfont={"size": 10},
-            automargin=True,
-            showgrid=False
-        )
-
-    # Hide X-axis product names
     heatmap_fig.update_xaxes(
-        showticklabels=False,
+        tickfont={"size": 10},
+        automargin=True,
         showgrid=False
     )
 
-    # Adjust colorbar and hover information
+    heatmap_fig.update_yaxes(
+        tickfont={"size": 10},
+        automargin=True,
+        showgrid=False
+    )
+
     heatmap_fig.update_traces(
-        colorbar={
-            "title": "Frequency",
-            "thickness": 12,
-            "len": 0.85
-        },
-        hovertemplate=(
-            "<b>%{y}</b><br>"
-            "<b>%{x}</b><br>"
-            "Bought together: %{z} times"
-            "<extra></extra>"
-        ),
+        colorbar={"thickness": 12, "len": 0.85},
         selector={"type": "heatmap"}
     )
 
