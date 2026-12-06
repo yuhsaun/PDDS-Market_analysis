@@ -1,13 +1,22 @@
+
 from dash import Dash, html, dcc, Input, Output
 import plotly.express as px
+from datetime import datetime
 from prototypes.tina_revenue import get_revenue_data
 
 # Load data
 df = get_revenue_data()
 months = sorted(df["month"].unique())
 
+
+# Convert YYYY-MM to month name
+def format_month(month):
+    return datetime.strptime(month, "%Y-%m").strftime("%B")
+
+
 # Initialize Dash
 app = Dash(__name__)
+
 
 # Dashboard layout
 app.layout = html.Div([
@@ -20,7 +29,7 @@ app.layout = html.Div([
         options=[
             {"label": "All Months", "value": "All"}
         ] + [
-            {"label": month, "value": month}
+            {"label": format_month(month), "value": month}
             for month in months
         ],
         value="All",
@@ -38,13 +47,14 @@ app.layout = html.Div([
 def create_revenue_figure(selected_month, hover_data=None):
 
     # Filter by selected month
-    if selected_month.lower() == "all":
+    if selected_month == "All":
         filtered_df = (
             df.groupby(
                 ["product_id", "product_name"],
                 as_index=False
             )["total_revenue"].sum()
         )
+
         period = "All Months - 2025"
 
     else:
@@ -52,12 +62,14 @@ def create_revenue_figure(selected_month, hover_data=None):
             df["month"] == selected_month
         ].copy()
 
-        period = selected_month
+        period = format_month(selected_month)
 
-    # Select top 10 products
+
+    # Select top 5 products
     filtered_df = filtered_df.nlargest(
-        10, "total_revenue"
+        5, "total_revenue"
     )
+
 
     # Create horizontal bar chart
     fig = px.bar(
@@ -67,21 +79,27 @@ def create_revenue_figure(selected_month, hover_data=None):
         orientation="h",
         text_auto=".2f",
         color="total_revenue",
+
+        # Green gradient color scale
         color_continuous_scale=[
-            "#C6DBEF",
-            "#6BAED6",
-            "#2171B5",
-            "#08306B"
+            "#D9F0E1",
+            "#91C9A5",
+            "#4D9B6B",
+            "#164B35"
         ],
-        title=f"Top 10 Products by Revenue ({period})",
+
+        title=f"Top 5 Products by Revenue ({period})",
+
         labels={
-            "total_revenue": "Total Revenue",
+            "total_revenue": "Total Revenue (NTD)",
             "product_name": "Product Name"
         }
     )
 
+
     # Highlight hovered product
-    if hover_data:
+    if hover_data and hover_data.get("points"):
+
         hovered_product = hover_data["points"][0]["y"]
 
         opacity = [
@@ -94,19 +112,45 @@ def create_revenue_figure(selected_month, hover_data=None):
     else:
         fig.update_traces(marker_opacity=1)
 
+
     # Chart layout
     fig.update_layout(
         yaxis={"categoryorder": "total ascending"},
         template="plotly_white",
         coloraxis_showscale=False,
-        height=550
+        height=500,
+
+        # Leave space for currency note
+        margin=dict(
+            l=20,
+            r=30,
+            t=70,
+            b=100
+        )
     )
+
+
+    # Currency note below chart
+    fig.add_annotation(
+        text="Note: All revenue values are reported in New Taiwan Dollars (NTD).",
+        xref="paper",
+        yref="paper",
+        x=0,
+        y=-0.23,
+        showarrow=False,
+        font=dict(
+            size=12,
+            color="#666666"
+        ),
+        xanchor="left"
+    )
+
 
     # Hover information
     fig.update_traces(
         hovertemplate=(
             "<b>%{y}</b><br>"
-            "Total Revenue: %{x:,.2f}"
+            "Total Revenue: NTD %{x:,.2f}"
             "<extra></extra>"
         )
     )
