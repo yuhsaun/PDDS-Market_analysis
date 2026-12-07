@@ -1,6 +1,7 @@
-from dash import Dash, html, dcc, dash_table, Input, Output, callback
+from calendar import month_name
+from dash import Dash, html, dcc, dash_table, Input, Output
 import plotly.express as px
-from ning_customers import (
+from prototypes.ning_customers import (
     get_spend_data,
     get_customer_spend,
     get_spend_range_summary,
@@ -9,6 +10,11 @@ from ning_customers import (
 
 # Load data
 df = get_spend_data()
+
+# Convert YYYY-MM to month name
+def format_month(month):
+    return month_name[int(month[-2:])]
+
 
 # Available months ("All" = whole year)
 months = ["All"] + sorted(df["month"].unique())
@@ -52,7 +58,8 @@ app.layout = html.Div([
     dcc.Dropdown(
         id="spend-month-dropdown",
         options=[
-            {"label": "All months" if month == "All" else month, "value": month}
+            {"label": "All months" if month == "All" else format_month(month),
+             "value": month}
             for month in months
         ],
         value="All",
@@ -82,7 +89,7 @@ app.layout = html.Div([
 
     html.P(
         "Note: each range includes its lower amount "
-        "(e.g. a customer who spent exactly $100 is in \"$100 - $200\").",
+        "(e.g. a customer who spent exactly £100 is in \"£100 - $200\").",
         style={"fontSize": "12px", "color": "#666"}
     ),
 
@@ -92,7 +99,7 @@ app.layout = html.Div([
         id="spend-table",
         columns=[
             {"name": "Customer ID", "id": "customer_id"},
-            {"name": "Total Spend ($)", "id": "total_spend"},
+            {"name": "Total Spend (£)", "id": "total_spend"},
         ],
         page_size=10,
         sort_action="native",
@@ -102,19 +109,14 @@ app.layout = html.Div([
 ])
 
 
-# Update chart when the month or display mode changes
-@callback(
-    Output("spend-chart", "figure"),
-    Input("spend-month-dropdown", "value"),
-    Input("spend-mode", "value")
-)
-def update_chart(selected_month, mode):
+# Create customer spending figure
+def create_customer_figure(selected_month, mode="customers"):
 
     # Total spend per customer for the selected month
     customers = get_customer_spend(df, selected_month)
     summary = get_spend_range_summary(customers)
 
-    month_text = "All Months" if selected_month == "All" else selected_month
+    month_text = "All Months" if selected_month == "All" else format_month(selected_month)
     y_label = "% of Customers" if mode == "percent" else "Number of Customers"
 
     # Create bar chart
@@ -127,7 +129,8 @@ def update_chart(selected_month, mode):
         text_auto=".1f" if mode == "percent" else True,
         custom_data=["customers", "percent", "avg_spend"],
         title=f"Customers by Total Spend ({month_text}) - "
-              f"{len(customers):,} customers",
+              f"{len(customers):,} customers"
+              "<br><sup>Click a bar to see its customers in the table below</sup>",
         labels={
             "spend_range": "Total Spend per Customer",
             mode: y_label
@@ -140,7 +143,7 @@ def update_chart(selected_month, mode):
             "<b>%{x}</b><br>"
             "Customers: %{customdata[0]:,}<br>"
             "Share: %{customdata[1]:.1f}%<br>"
-            "Average spend: $%{customdata[2]:,.2f}"
+            "Average spend: £%{customdata[2]:,.2f}"
             "<extra></extra>"
         )
     )
@@ -156,14 +159,8 @@ def update_chart(selected_month, mode):
     return fig
 
 
-# Show customers of the clicked bar
-@callback(
-    Output("spend-table", "data"),
-    Output("spend-table-title", "children"),
-    Input("spend-chart", "clickData"),
-    Input("spend-month-dropdown", "value")
-)
-def update_table(click_data, selected_month):
+# Create customer details table
+def create_customer_table(click_data, selected_month):
 
     if click_data is None:
         return [], "Click a bar to see its customers"
@@ -176,6 +173,27 @@ def update_table(click_data, selected_month):
 
     title = f"Customers in '{selected_range}' ({len(customers):,})"
     return customers[["customer_id", "total_spend"]].to_dict("records"), title
+
+
+# Update chart when the month or display mode changes
+@app.callback(
+    Output("spend-chart", "figure"),
+    Input("spend-month-dropdown", "value"),
+    Input("spend-mode", "value")
+)
+def update_chart(selected_month, mode):
+    return create_customer_figure(selected_month, mode)
+
+
+# Show customers of the clicked bar
+@app.callback(
+    Output("spend-table", "data"),
+    Output("spend-table-title", "children"),
+    Input("spend-chart", "clickData"),
+    Input("spend-month-dropdown", "value")
+)
+def update_table(click_data, selected_month):
+    return create_customer_table(click_data, selected_month)
 
 
 # Run application
