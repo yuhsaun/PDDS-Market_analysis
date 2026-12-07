@@ -55,7 +55,7 @@ def create_revenue_figure(selected_month, hover_data=None):
             )["total_revenue"].sum()
         )
 
-        period = "All Months - 2025"
+        period = "All Months"
 
     else:
         filtered_df = df[
@@ -91,7 +91,7 @@ def create_revenue_figure(selected_month, hover_data=None):
         title=f"Top 5 Products by Revenue ({period})",
 
         labels={
-            "total_revenue": "Total Revenue (NTD)",
+            "total_revenue": "Total Revenue (£)",
             "product_name": "Product Name"
         }
     )
@@ -132,7 +132,7 @@ def create_revenue_figure(selected_month, hover_data=None):
 
     # Currency note below chart
     fig.add_annotation(
-        text="Note: All revenue values are reported in New Taiwan Dollars (NTD).",
+        text="Note: All revenue values are reported in British pounds (£).",
         xref="paper",
         yref="paper",
         x=0,
@@ -150,7 +150,7 @@ def create_revenue_figure(selected_month, hover_data=None):
     fig.update_traces(
         hovertemplate=(
             "<b>%{y}</b><br>"
-            "Total Revenue: NTD %{x:,.2f}"
+            "Total Revenue: £%{x:,.2f}"
             "<extra></extra>"
         )
     )

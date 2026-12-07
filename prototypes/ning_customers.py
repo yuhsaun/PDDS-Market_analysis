@@ -7,9 +7,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = BASE_DIR / "data" / "supermarket_2025.db"
 
 # Spend ranges (change these numbers to adjust the bins)
-# Each range includes its lower number: e.g. exactly $100 is in "$100 - $200"
+# Each range includes its lower number: e.g. exactly £100 is in "£100 - £200"
 SPEND_BINS = [0, 50, 100, 200, float("inf")]
-SPEND_RANGES = ["Under $50", "$50 - $99.99", "$100 - $199.99", "$200 and over"]
+SPEND_RANGES = ["Under £50", "£50 - £99.99", "£100 - £199.99", "£200 and over"]
 
 
 # Retrieve monthly spend for each customer
