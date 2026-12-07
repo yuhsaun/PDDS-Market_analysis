@@ -31,7 +31,7 @@ CARD_STYLE = {
     "border": "1px solid #dddddd",
     "borderRadius": "8px",
     "padding": "12px 16px",
-    "backgroundColor": "#f8f9fb"
+    "backgroundColor": "#faf8f5"
 }
 
 

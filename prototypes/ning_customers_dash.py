@@ -128,8 +128,7 @@ def create_customer_figure(selected_month, mode="customers"):
         color_discrete_map=RANGE_COLORS,
         text_auto=".1f" if mode == "percent" else True,
         custom_data=["customers", "percent", "avg_spend"],
-        title=f"Customers by Total Spend ({month_text}) - "
-              f"{len(customers):,} customers"
+        title=f"Customers by Total Spend ({month_text})"
               "<br><sup>Click a bar to see its customers in the table below</sup>",
         labels={
             "spend_range": "Total Spend per Customer",

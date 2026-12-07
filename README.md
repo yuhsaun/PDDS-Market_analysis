@@ -3,9 +3,9 @@
 Team 8 | Sales and Market Basket Analysis dashboard (UK supermarket, 2025)
 
 ## Team
-- Tina: revenue by product each month
+- Tina: revenue by product each month, DB ,combined dashboard `app.py` version1,
 - Ning: customers by total-spend range
-- Amelia: product pairs bought together (heatmap), combined dashboard `app.py`
+- Amelia: product pairs bought together (heatmap), combined dashboard `app.py` version2
 
 ## Repo structure
 - `data/` the SQLite database (`supermarket_2025.db`) and its description
