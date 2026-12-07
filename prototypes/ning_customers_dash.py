@@ -1,6 +1,6 @@
 from dash import Dash, html, dcc, dash_table, Input, Output, callback
 import plotly.express as px
-from prototypes.ning_customers import (
+from ning_customers import (
     get_spend_data,
     get_customer_spend,
     get_spend_range_summary,
@@ -115,21 +115,22 @@ def update_chart(selected_month, mode):
     summary = get_spend_range_summary(customers)
 
     month_text = "All Months" if selected_month == "All" else selected_month
+    y_label = "% of Customers" if mode == "percent" else "Number of Customers"
 
     # Create bar chart
     fig = px.bar(
         summary,
         x="spend_range",
-        y="customers",
+        y=mode,
         color="spend_range",
         color_discrete_map=RANGE_COLORS,
-        text_auto=True,
+        text_auto=".1f" if mode == "percent" else True,
         custom_data=["customers", "percent", "avg_spend"],
         title=f"Customers by Total Spend ({month_text}) - "
               f"{len(customers):,} customers",
         labels={
             "spend_range": "Total Spend per Customer",
-            "customers": "Number of Customers"
+            mode: y_label
         }
     )
 
@@ -174,28 +175,7 @@ def update_table(click_data, selected_month):
     customers = customers.astype({"customer_id": str})
 
     title = f"Customers in '{selected_range}' ({len(customers):,})"
-
     return customers[["customer_id", "total_spend"]].to_dict("records"), title
-
-
-# Update chart when the selected month changes
-@app.callback(
-    Output("spend-chart", "figure"),
-    Input("spend-month-dropdown", "value")
-)
-def update_chart(selected_month):
-    return create_customer_figure(selected_month)
-
-
-# Update table when a bar is clicked
-@app.callback(
-    Output("spend-table", "data"),
-    Output("spend-table-title", "children"),
-    Input("spend-chart", "clickData"),
-    Input("spend-month-dropdown", "value")
-)
-def update_table(click_data, selected_month):
-    return create_customer_table(click_data, selected_month)
 
 
 # Run application
