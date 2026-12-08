@@ -32,14 +32,14 @@ def create_hour_figure(selected_month="All", day_type="All days"):
         x=summary["hour_label"],
         y=summary["revenue"],
         marker_color=colors,
-        text=[f"${v:,.0f}" for v in summary["revenue"]],
+        text=[f"£{v:,.0f}" for v in summary["revenue"]],
         textposition="outside",
         customdata=summary[["hour", "revenue", "transactions", "avg_basket"]].values,
         hovertemplate=(
             "<b>%{x} - %{customdata[0]:02d}:59</b><br>"
-            "Revenue: $%{customdata[1]:,.2f}<br>"
+            "Revenue: £%{customdata[1]:,.2f}<br>"
             "Transactions: %{customdata[2]:,}<br>"
-            "Average basket: $%{customdata[3]:,.2f}"
+            "Average basket: £%{customdata[3]:,.2f}"
             "<extra></extra>"
         ),
     ))
@@ -49,7 +49,7 @@ def create_hour_figure(selected_month="All", day_type="All days"):
         y=average,
         line_dash="dash",
         line_color="#666666",
-        annotation_text=f"Average: ${average:,.0f}",
+        annotation_text=f"Average: £{average:,.0f}",
         annotation_position="top left",
     )
 
@@ -57,7 +57,7 @@ def create_hour_figure(selected_month="All", day_type="All days"):
     fig.update_layout(
         title=f"When Are Sales Lowest? Revenue by Hour ({month_text}, {day_type})",
         xaxis_title="Hour of Day",
-        yaxis_title="Revenue ($)",
+        yaxis_title="Revenue (£)",
         template="plotly_white",
         showlegend=False,
         height=450,

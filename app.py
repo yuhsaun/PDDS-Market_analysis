@@ -1,16 +1,87 @@
+import dash
+dash._dash_renderer._set_react_version("19.2.4")
+
+import sqlite3
+from calendar import month_name
+import dash_mantine_components as dmc
 from dash import Dash, html, dcc, Input, Output
 
+from prototypes.tina_revenue import get_revenue_data, DB_PATH
+from prototypes.ning_customers import get_spend_data
 from prototypes.tina_revenue_dash import create_revenue_figure
 from prototypes.amelia_heatmap_dash import create_heatmap_figure
 from prototypes.ning_time_dash import create_hour_figure
 from prototypes.ning_time import DAY_TYPES
 
+
+# Data for the summary boxes
+revenue_df = get_revenue_data()
+spend_df = get_spend_data()
+
+with sqlite3.connect(DB_PATH) as conn:
+    registered_customers = conn.execute(
+        "SELECT COUNT(*) FROM Customer"
+    ).fetchone()[0]
+
+
+# Total revenue of each month
+monthly_revenue = revenue_df.groupby("month")["total_revenue"].sum()
+
+
+# Style of the summary boxes
+CARD_STYLE = {
+    "flex": 1,
+    "border": "1px solid #dddddd",
+    "borderRadius": "8px",
+    "padding": "12px 16px",
+    "backgroundColor": "#faf8f5"
+}
+
+
+# Turn calendar date into YYYY-MM
+def month_from_date(selected_date):
+    if not selected_date:
+        return "All"
+    return selected_date[:7]
+
+
+# Month number -> month name
+def format_month(month):
+    return month_name[int(month[-2:])]
+
+
+# Build one summary box
+def make_card(title, value, note, value_color="#000000"):
+    return html.Div([
+        html.Div(
+            title,
+            style={"fontSize": "13px", "color": "#555555"}
+        ),
+
+        html.Div(
+            value,
+            style={
+                "fontSize": "28px",
+                "fontWeight": "bold",
+                "margin": "4px 0",
+                "color": value_color
+            }
+        ),
+
+        html.Div(
+            note,
+            style={"fontSize": "13px", "color": "#555555"}
+        )
+
+    ], style=CARD_STYLE)
+
+
 # Initialize Dash
 app = Dash(__name__)
-server = app.server
+
 
 # Dashboard layout
-app.layout = html.Div([
+app.layout = dmc.MantineProvider(html.Div([
 
     # Dashboard title
     html.H1(
@@ -19,24 +90,36 @@ app.layout = html.Div([
     ),
 
     # Global month filter
-    html.Label("Select Month"),
+    html.Label("Select a month: "),
 
-    dcc.Dropdown(
-        id="month-dropdown",
-        options=[
-            {"label": "All Months", "value": "All"}
-        ] + [
-            {"label": f"2025-{m:02d}",
-             "value": f"2025-{m:02d}"}
-            for m in range(1, 13)
-        ],
-        value="All",
-        clearable=False,
-        style={"width": "250px"}
+    dmc.MonthPickerInput(
+        id="date-picker",
+        value=None,
+        valueFormat="MMMM",
+        minDate="2025-01-01",
+        maxDate="2025-12-31",
+        defaultDate="2025-01-01",
+        placeholder="All months",
+        clearable=True,
+        w=250
     ),
 
-    # Summary section (add later)
-    html.Div(id="summary-section"),
+    html.Span(
+        "  Pick a month, or clear it to see all months.",
+        style={"fontSize": "13px", "color": "#666666"}
+    ),
+
+    html.Br(),
+    html.Br(),
+
+    # Summary boxes
+    html.Div(
+        id="summary-section",
+        style={
+            "display": "flex",
+            "gap": "12px"
+        }
+    ),
 
     html.Br(),
 
@@ -46,6 +129,49 @@ app.layout = html.Div([
         # Left column: Product Revenue
         html.Div([
 
+            # Revenue chart title
+            html.H3(
+                id="revenue-section-title",
+                style={
+                    "fontSize": "18px",
+                    "fontWeight": "600",
+                    "margin": "15px 15px 12px 15px"
+                }
+            ),
+
+            # Product Ranking Filter
+            html.Div([
+
+                html.Label(
+                    "Product Ranking",
+                    style={
+                        "fontWeight": "bold",
+                        "fontSize": "14px"
+                    }
+                ),
+
+                dcc.Dropdown(
+                    id="ranking-dropdown",
+                    options=[
+                        {
+                            "label": "Top 5 Products",
+                            "value": "Top 5"
+                        },
+                        {
+                            "label": "Bottom 5 Products",
+                            "value": "Bottom 5"
+                        }
+                    ],
+                    value="Top 5",
+                    clearable=False,
+                    style={"width": "250px"}
+                )
+
+            ], style={
+                "padding": "0px 15px 5px 15px"
+            }),
+
+            # Revenue chart
             dcc.Graph(
                 id="revenue-chart",
                 clear_on_unhover=True
@@ -64,7 +190,9 @@ app.layout = html.Div([
             # Market Basket Analysis
             html.Div([
 
-                dcc.Graph(id="heatmap-chart")
+                dcc.Graph(
+                    id="heatmap-chart"
+                )
 
             ], style={
                 "border": "1px solid #dddddd",
@@ -85,7 +213,9 @@ app.layout = html.Div([
                     )
                 ], style={"padding": "10px 10px 0 10px"}),
 
-                dcc.Graph(id="hour-chart")
+                dcc.Graph(
+                    id="hour-chart"
+                )
 
             ], style={
                 "border": "1px solid #dddddd",
@@ -109,23 +239,141 @@ app.layout = html.Div([
 ], style={
     "padding": "20px",
     "fontFamily": "Arial, sans-serif"
-})
+}))
+
+
+# Update the three summary boxes
+@app.callback(
+    Output("summary-section", "children"),
+    Input("date-picker", "value")
+)
+def update_summary(selected_date):
+
+    selected_month = month_from_date(selected_date)
+
+    # Box 1: Total revenue
+    if selected_month == "All":
+
+        total = monthly_revenue.sum()
+        period = "2025"
+
+    else:
+
+        total = monthly_revenue.get(selected_month, 0)
+        period = format_month(selected_month)
+
+
+    # Box 2: Best month or revenue comparison
+    if selected_month == "All":
+
+        best_month = monthly_revenue.idxmax()
+
+        box2 = make_card(
+            "Best Month",
+            format_month(best_month),
+            f"£{monthly_revenue.max():,.2f} revenue"
+        )
+
+    else:
+
+        previous = f"2025-{int(selected_month[-2:]) - 1:02d}"
+
+        if (
+            previous in monthly_revenue.index
+            and monthly_revenue[previous] > 0
+        ):
+
+            change = (
+                (total - monthly_revenue[previous])
+                / monthly_revenue[previous]
+            ) * 100
+
+            arrow = "▲" if change >= 0 else "▼"
+            color = "#2e7d32" if change >= 0 else "#c62828"
+
+            box2 = make_card(
+                "Revenue vs Previous Month",
+                f"{arrow} {abs(change):.1f}%",
+                f"{format_month(previous)}: £{monthly_revenue[previous]:,.2f}",
+                color
+            )
+
+        else:
+
+            box2 = make_card(
+                "Revenue vs Previous Month",
+                "No comparison",
+                "January is the first month in the data"
+            )
+
+
+    # Box 3: Customers who made a purchase
+    if selected_month == "All":
+
+        buyers = spend_df["customer_id"].nunique()
+
+    else:
+
+        buyers = spend_df[
+            spend_df["month"] == selected_month
+        ]["customer_id"].nunique()
+
+
+    return [
+
+        make_card(
+            "Total Revenue",
+            f"£{total:,.2f}",
+            period
+        ),
+
+        box2,
+
+        make_card(
+            "Customers Who Purchased",
+            f"{buyers:,}",
+            f"out of {registered_customers:,} registered customers ({period})"
+        )
+
+    ]
 
 
 # Update revenue chart
 @app.callback(
     Output("revenue-chart", "figure"),
-    Input("month-dropdown", "value"),
+    Output("revenue-section-title", "children"),
+    Input("date-picker", "value"),
+    Input("ranking-dropdown", "value"),
     Input("revenue-chart", "hoverData")
 )
-def update_revenue(selected_month, hover_data):
+def update_revenue(selected_date, ranking, hover_data):
 
-    fig = create_revenue_figure(selected_month, hover_data)
+    selected_month = month_from_date(selected_date)
+
+    # Update title according to selected month
+    if selected_month == "All":
+        period = "All Months"
+    else:
+        period = format_month(selected_month)
+
+    title = f"{ranking} Products by Revenue ({period})"
+
+    # Create revenue figure
+    fig = create_revenue_figure(
+        selected_month,
+        ranking=ranking,
+        hover_data=hover_data
+    )
 
     fig.update_layout(
         height=662,
-        margin={"l": 20, "r": 25, "t": 65, "b": 50},
-        title_font_size=16,
+        title=None,
+        margin={
+            "l": 20,
+            "r": 180,
+            "t": 20,
+            "b": 100
+        },
         yaxis_title=None,
         bargap=0.25
     )
@@ -135,27 +383,30 @@ def update_revenue(selected_month, hover_data):
         automargin=True
     )
 
-    return fig
+    return fig, title
 
 
 # Update heatmap
 @app.callback(
     Output("heatmap-chart", "figure"),
-    Input("month-dropdown", "value")
+    Input("date-picker", "value")
 )
-def update_dashboard(selected_month):
+def update_dashboard(selected_date):
+
+    selected_month = month_from_date(selected_date)
 
     heatmap_fig = create_heatmap_figure(selected_month)
 
-    # -----------------------------
-    # Market Basket Heatmap
-    # -----------------------------
 
-    # Fit the heatmap into the dashboard (labels, hover text and colours
-    # are set in prototypes/amelia_heatmap_dash.py)
+    # Market Basket Heatmap
     heatmap_fig.update_layout(
         height=470,
-        margin={"l": 20, "r": 30, "t": 70, "b": 20},
+        margin={
+            "l": 20,
+            "r": 30,
+            "t": 70,
+            "b": 20
+        },
         title_font_size=16
     )
 
@@ -172,9 +423,13 @@ def update_dashboard(selected_month):
     )
 
     heatmap_fig.update_traces(
-        colorbar={"thickness": 12, "len": 0.85},
+        colorbar={
+            "thickness": 12,
+            "len": 0.85
+        },
         selector={"type": "heatmap"}
     )
+
 
     return heatmap_fig
 
@@ -182,16 +437,23 @@ def update_dashboard(selected_month):
 # Update promotion timing chart
 @app.callback(
     Output("hour-chart", "figure"),
-    Input("month-dropdown", "value"),
+    Input("date-picker", "value"),
     Input("hour-day-filter", "value")
 )
-def update_hour_chart(selected_month, day_type):
+def update_hour_chart(selected_date, day_type):
+
+    selected_month = month_from_date(selected_date)
 
     hour_fig = create_hour_figure(selected_month, day_type)
 
     hour_fig.update_layout(
         height=300,
-        margin={"l": 60, "r": 20, "t": 60, "b": 50},
+        margin={
+            "l": 60,
+            "r": 20,
+            "t": 80,
+            "b": 50
+        },
         title_font_size=14
     )
 
