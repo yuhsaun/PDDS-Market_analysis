@@ -1,27 +1,19 @@
 import dash
 dash._dash_renderer._set_react_version("19.2.4")
-
-import sqlite3
 from calendar import month_name
 import dash_mantine_components as dmc
 from dash import Dash, html, dcc, Input, Output
 
-from prototypes.tina_revenue import get_revenue_data, DB_PATH
-from prototypes.ning_customers import get_spend_data
+from prototypes.tina_revenue import get_revenue_data
 from prototypes.tina_revenue_dash import create_revenue_figure
 from prototypes.amelia_heatmap_dash import create_heatmap_figure
 from prototypes.ning_time_dash import create_hour_figure
-from prototypes.ning_time import DAY_TYPES
+from prototypes.ning_time import DAY_TYPES, get_hourly_data, get_hour_summary
 
 
 # Data for the summary boxes
 revenue_df = get_revenue_data()
-spend_df = get_spend_data()
-
-with sqlite3.connect(DB_PATH) as conn:
-    registered_customers = conn.execute(
-        "SELECT COUNT(*) FROM Customer"
-    ).fetchone()[0]
+hourly_df = get_hourly_data()
 
 
 # Total revenue of each month
@@ -307,16 +299,25 @@ def update_summary(selected_date):
             )
 
 
-    # Box 3: Customers who made a purchase
-    if selected_month == "All":
+    # Box 3: Quietest hour (best time for a promotion)
+    hour_summary, hour_average = get_hour_summary(
+        hourly_df, selected_month, "All days", "revenue"
+    )
+    quietest = hour_summary.loc[hour_summary["revenue"].idxmin()]
+    hour = int(quietest["hour"])
 
-        buyers = spend_df["customer_id"].nunique()
-
+    if hour_average > 0:
+        below = (hour_average - quietest["revenue"]) / hour_average * 100
+        quiet_note = (f"£{quietest['revenue']:,.2f} revenue · "
+                      f"{below:.0f}% below the hourly average ({period})")
     else:
+        quiet_note = f"No sales data ({period})"
 
-        buyers = spend_df[
-            spend_df["month"] == selected_month
-        ]["customer_id"].nunique()
+    box3 = make_card(
+        "Quietest Hour (best time for a promotion)",
+        f"{hour:02d}:00 – {hour:02d}:59",
+        quiet_note
+    )
 
 
     return [
@@ -329,11 +330,7 @@ def update_summary(selected_date):
 
         box2,
 
-        make_card(
-            "Customers Who Purchased",
-            f"{buyers:,}",
-            f"out of {registered_customers:,} registered customers ({period})"
-        )
+        box3
 
     ]
 
