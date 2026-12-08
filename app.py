@@ -1,15 +1,13 @@
-
-from dash import Dash, html, dcc, dash_table, Input, Output
+from dash import Dash, html, dcc, Input, Output
 
 from prototypes.tina_revenue_dash import create_revenue_figure
 from prototypes.amelia_heatmap_dash import create_heatmap_figure
-from prototypes.ning_customers_dash import (
-    create_customer_figure,
-    create_customer_table
-)
+from prototypes.ning_time_dash import create_hour_figure
+from prototypes.ning_time import DAY_TYPES
 
 # Initialize Dash
 app = Dash(__name__)
+server = app.server
 
 # Dashboard layout
 app.layout = html.Div([
@@ -73,10 +71,21 @@ app.layout = html.Div([
                 "borderRadius": "8px"
             }),
 
-            # Customer Spending Distribution
+            # Promotion Timing (revenue by hour)
             html.Div([
 
-                dcc.Graph(id="spend-chart")
+                # Day filter for this chart
+                html.Div([
+                    dcc.Dropdown(
+                        id="hour-day-filter",
+                        options=[{"label": d, "value": d} for d in DAY_TYPES],
+                        value="All days",
+                        clearable=False,
+                        style={"width": "140px", "fontSize": "13px"}
+                    )
+                ], style={"padding": "10px 10px 0 10px"}),
+
+                dcc.Graph(id="hour-chart")
 
             ], style={
                 "border": "1px solid #dddddd",
@@ -95,27 +104,7 @@ app.layout = html.Div([
         "display": "flex",
         "gap": "12px",
         "alignItems": "stretch"
-    }),
-
-    # Customer details table
-    html.Br(),
-
-    html.H4(id="spend-table-title"),
-
-    dash_table.DataTable(
-        id="spend-table",
-        columns=[
-            {"name": "Customer ID", "id": "customer_id"},
-            {"name": "Total Spend ($)", "id": "total_spend"}
-        ],
-        page_size=10,
-        sort_action="native",
-        style_cell={
-            "textAlign": "left",
-            "padding": "6px"
-        },
-        style_header={"fontWeight": "bold"}
-    )
+    })
 
 ], style={
     "padding": "20px",
@@ -149,16 +138,14 @@ def update_revenue(selected_month, hover_data):
     return fig
 
 
-# Update heatmap and customer spending chart
+# Update heatmap
 @app.callback(
     Output("heatmap-chart", "figure"),
-    Output("spend-chart", "figure"),
     Input("month-dropdown", "value")
 )
 def update_dashboard(selected_month):
 
     heatmap_fig = create_heatmap_figure(selected_month)
-    customer_fig = create_customer_figure(selected_month)
 
     # -----------------------------
     # Market Basket Heatmap
@@ -189,29 +176,26 @@ def update_dashboard(selected_month):
         selector={"type": "heatmap"}
     )
 
-    # -----------------------------
-    # Customer Spending Distribution
-    # -----------------------------
+    return heatmap_fig
 
-    customer_fig.update_layout(
-        height=250,
+
+# Update promotion timing chart
+@app.callback(
+    Output("hour-chart", "figure"),
+    Input("month-dropdown", "value"),
+    Input("hour-day-filter", "value")
+)
+def update_hour_chart(selected_month, day_type):
+
+    hour_fig = create_hour_figure(selected_month, day_type)
+
+    hour_fig.update_layout(
+        height=300,
         margin={"l": 60, "r": 20, "t": 60, "b": 50},
-        title_font_size=16
+        title_font_size=14
     )
 
-    return heatmap_fig, customer_fig
-
-
-# Update customer details table
-@app.callback(
-    Output("spend-table", "data"),
-    Output("spend-table-title", "children"),
-    Input("spend-chart", "clickData"),
-    Input("month-dropdown", "value")
-)
-def update_table(click_data, selected_month):
-
-    return create_customer_table(click_data, selected_month)
+    return hour_fig
 
 
 # Run application
