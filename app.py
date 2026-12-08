@@ -1,17 +1,17 @@
+import dash
+dash._dash_renderer._set_react_version("19.2.4")
 
 import sqlite3
 from calendar import month_name
 import dash_mantine_components as dmc
-from dash import Dash, html, dcc, dash_table, Input, Output
+from dash import Dash, html, dcc, Input, Output
 
 from prototypes.tina_revenue import get_revenue_data, DB_PATH
 from prototypes.ning_customers import get_spend_data
 from prototypes.tina_revenue_dash import create_revenue_figure
 from prototypes.amelia_heatmap_dash import create_heatmap_figure
-from prototypes.ning_customers_dash import (
-    create_customer_figure,
-    create_customer_table
-)
+from prototypes.ning_time_dash import create_hour_figure
+from prototypes.ning_time import DAY_TYPES
 
 
 # Data for the summary boxes
@@ -78,7 +78,6 @@ def make_card(title, value, note, value_color="#000000"):
 
 # Initialize Dash
 app = Dash(__name__)
-server = app.server
 
 
 # Dashboard layout
@@ -200,11 +199,22 @@ app.layout = dmc.MantineProvider(html.Div([
                 "borderRadius": "8px"
             }),
 
-            # Customer Spending Distribution
+            # Promotion Timing (revenue by hour)
             html.Div([
 
+                # Day filter for this chart
+                html.Div([
+                    dcc.Dropdown(
+                        id="hour-day-filter",
+                        options=[{"label": d, "value": d} for d in DAY_TYPES],
+                        value="All days",
+                        clearable=False,
+                        style={"width": "140px", "fontSize": "13px"}
+                    )
+                ], style={"padding": "10px 10px 0 10px"}),
+
                 dcc.Graph(
-                    id="spend-chart"
+                    id="hour-chart"
                 )
 
             ], style={
@@ -224,41 +234,7 @@ app.layout = dmc.MantineProvider(html.Div([
         "display": "flex",
         "gap": "12px",
         "alignItems": "stretch"
-    }),
-
-    # Customer details table
-    html.Br(),
-
-    html.H4(
-        id="spend-table-title"
-    ),
-
-    dash_table.DataTable(
-        id="spend-table",
-
-        columns=[
-            {
-                "name": "Customer ID",
-                "id": "customer_id"
-            },
-            {
-                "name": "Total Spend (£)",
-                "id": "total_spend"
-            }
-        ],
-
-        page_size=10,
-        sort_action="native",
-
-        style_cell={
-            "textAlign": "left",
-            "padding": "6px"
-        },
-
-        style_header={
-            "fontWeight": "bold"
-        }
-    )
+    })
 
 ], style={
     "padding": "20px",
@@ -410,10 +386,9 @@ def update_revenue(selected_date, ranking, hover_data):
     return fig, title
 
 
-# Update heatmap and customer spending chart
+# Update heatmap
 @app.callback(
     Output("heatmap-chart", "figure"),
-    Output("spend-chart", "figure"),
     Input("date-picker", "value")
 )
 def update_dashboard(selected_date):
@@ -421,7 +396,6 @@ def update_dashboard(selected_date):
     selected_month = month_from_date(selected_date)
 
     heatmap_fig = create_heatmap_figure(selected_month)
-    customer_fig = create_customer_figure(selected_month)
 
 
     # Market Basket Heatmap
@@ -457,36 +431,33 @@ def update_dashboard(selected_date):
     )
 
 
-    # Customer Spending Distribution
-    customer_fig.update_layout(
-        height=270,
+    return heatmap_fig
+
+
+# Update promotion timing chart
+@app.callback(
+    Output("hour-chart", "figure"),
+    Input("date-picker", "value"),
+    Input("hour-day-filter", "value")
+)
+def update_hour_chart(selected_date, day_type):
+
+    selected_month = month_from_date(selected_date)
+
+    hour_fig = create_hour_figure(selected_month, day_type)
+
+    hour_fig.update_layout(
+        height=300,
         margin={
             "l": 60,
             "r": 20,
             "t": 80,
             "b": 50
         },
-        title_font_size=16
+        title_font_size=14
     )
 
-    return heatmap_fig, customer_fig
-
-
-# Update customer details table
-@app.callback(
-    Output("spend-table", "data"),
-    Output("spend-table-title", "children"),
-    Input("spend-chart", "clickData"),
-    Input("date-picker", "value")
-)
-def update_table(click_data, selected_date):
-
-    selected_month = month_from_date(selected_date)
-
-    return create_customer_table(
-        click_data,
-        selected_month
-    )
+    return hour_fig
 
 
 # Run application
