@@ -20,6 +20,7 @@ app = Dash(__name__)
 
 # Dashboard layout
 app.layout = html.Div([
+
     html.H2("2025 Monthly Product Revenue"),
 
     html.Label("Select Month"),
@@ -36,18 +37,40 @@ app.layout = html.Div([
         clearable=False
     ),
 
+    html.Br(),
+
+    html.Label("Product Ranking"),
+
+    dcc.Dropdown(
+        id="ranking-dropdown",
+        options=[
+            {"label": "Top 5 Products", "value": "Top 5"},
+            {"label": "Bottom 5 Products", "value": "Bottom 5"}
+        ],
+        value="Top 5",
+        clearable=False
+    ),
+
+    html.Br(),
+
     dcc.Graph(
         id="revenue-chart",
         clear_on_unhover=True
     )
+
 ])
 
 
 # Create revenue figure
-def create_revenue_figure(selected_month, hover_data=None):
+def create_revenue_figure(
+    selected_month,
+    ranking="Top 5",
+    hover_data=None
+):
 
     # Filter by selected month
     if selected_month == "All":
+
         filtered_df = (
             df.groupby(
                 ["product_id", "product_name"],
@@ -58,6 +81,7 @@ def create_revenue_figure(selected_month, hover_data=None):
         period = "All Months"
 
     else:
+
         filtered_df = df[
             df["month"] == selected_month
         ].copy()
@@ -65,30 +89,80 @@ def create_revenue_figure(selected_month, hover_data=None):
         period = format_month(selected_month)
 
 
-    # Select top 5 products
-    filtered_df = filtered_df.nlargest(
-        5, "total_revenue"
+    # Calculate average revenue across all products
+    average_revenue = filtered_df["total_revenue"].mean()
+
+
+    # Select Top 5 or Bottom 5
+    if ranking == "Top 5":
+
+        chart_df = filtered_df.nlargest(
+            5, "total_revenue"
+        )
+
+    else:
+
+        chart_df = filtered_df.nsmallest(
+            5, "total_revenue"
+        )
+
+
+    # Sort products
+    chart_df = chart_df.sort_values(
+        "total_revenue",
+        ascending=True
+    ).copy()
+
+
+    # Calculate percentage difference from average
+    def get_percentage_label(revenue):
+
+        if average_revenue == 0:
+            return "N/A"
+
+        difference = (
+            (revenue - average_revenue)
+            / average_revenue
+        ) * 100
+
+        if difference < 0:
+            return f"{abs(difference):.0f}% below avg."
+
+        elif difference > 0:
+            return f"{difference:.0f}% above avg."
+
+        return "At average"
+
+
+    # Bar labels
+    chart_df["bar_label"] = chart_df["total_revenue"].apply(
+        lambda x: f"£{x:,.2f} ({get_percentage_label(x)})"
     )
 
 
     # Create horizontal bar chart
     fig = px.bar(
-        filtered_df,
+        chart_df,
         x="total_revenue",
         y="product_name",
         orientation="h",
-        text_auto=".2f",
-        color="total_revenue",
+        text="bar_label",
 
-        # Green gradient color scale
+        color="total_revenue",
         color_continuous_scale=[
-            "#D9F0E1",
-            "#91C9A5",
-            "#4D9B6B",
-            "#164B35"
+            "#E6DDF0",
+            "#C7B5DA",
+            "#A18ABB",
+            "#8064A2",
+            "#4B356A"
         ],
 
-        title=f"Top 5 Products by Revenue ({period})",
+        range_color=[
+            filtered_df["total_revenue"].min(),
+            filtered_df["total_revenue"].max()
+        ],
+
+        title=f"{ranking} Products by Revenue ({period})",
 
         labels={
             "total_revenue": "Total Revenue (£)",
@@ -97,62 +171,96 @@ def create_revenue_figure(selected_month, hover_data=None):
     )
 
 
-    # Highlight hovered product
+    # Hover highlight
     if hover_data and hover_data.get("points"):
 
         hovered_product = hover_data["points"][0]["y"]
 
         opacity = [
             1 if product == hovered_product else 0.2
-            for product in filtered_df["product_name"]
+            for product in chart_df["product_name"]
         ]
 
-        fig.update_traces(marker_opacity=opacity)
-
     else:
-        fig.update_traces(marker_opacity=1)
+
+        opacity = [1] * len(chart_df)
 
 
-    # Chart layout
-    fig.update_layout(
-        yaxis={"categoryorder": "total ascending"},
-        template="plotly_white",
-        coloraxis_showscale=False,
-        height=500,
+    fig.update_traces(
+        marker_opacity=opacity,
+        textposition="outside",
+        cliponaxis=False,
 
-        # Leave space for currency note
-        margin=dict(
-            l=20,
-            r=30,
-            t=70,
-            b=100
+        hovertemplate=(
+            "<b>%{y}</b><br>"
+            "Total Revenue: £%{x:,.2f}"
+            "<extra></extra>"
         )
     )
 
 
-    # Currency note below chart
+    # Chart layout
+    fig.update_layout(
+        template="plotly_white",
+        height=550,
+        showlegend=False,
+        coloraxis_showscale=False,
+
+        margin=dict(
+            l=20,
+            r=180,
+            t=75,
+            b=100
+        ),
+
+        xaxis_title="Total Revenue (£)",
+        yaxis_title=None,
+
+        yaxis={
+            "categoryorder": "total ascending"
+        },
+
+        font=dict(
+            family="Arial",
+            color="#333333"
+        )
+    )
+
+
+    # Average reference line
+    fig.add_vline(
+        x=average_revenue,
+        line_dash="dash",
+        line_color="#00796B",
+        line_width=3.5,
+
+        annotation_text=(
+            f"Average: £{average_revenue:,.2f}"
+        ),
+
+        annotation_position="top",
+
+        annotation_font=dict(
+            size=14,
+            color="#00796B",
+            family="Arial"
+        )
+    )
+
+
+    # Currency note
     fig.add_annotation(
         text="Note: All revenue values are reported in British pounds (£).",
         xref="paper",
         yref="paper",
         x=0,
-        y=-0.23,
+        y=-0.22,
         showarrow=False,
         font=dict(
             size=12,
             color="#666666"
         ),
         xanchor="left"
-    )
-
-
-    # Hover information
-    fig.update_traces(
-        hovertemplate=(
-            "<b>%{y}</b><br>"
-            "Total Revenue: £%{x:,.2f}"
-            "<extra></extra>"
-        )
     )
 
     return fig
@@ -162,10 +270,16 @@ def create_revenue_figure(selected_month, hover_data=None):
 @app.callback(
     Output("revenue-chart", "figure"),
     Input("month-dropdown", "value"),
+    Input("ranking-dropdown", "value"),
     Input("revenue-chart", "hoverData")
 )
-def update_chart(selected_month, hover_data):
-    return create_revenue_figure(selected_month, hover_data)
+def update_chart(selected_month, ranking, hover_data):
+
+    return create_revenue_figure(
+        selected_month,
+        ranking,
+        hover_data
+    )
 
 
 # Run application
