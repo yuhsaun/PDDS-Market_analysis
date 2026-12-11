@@ -1,4 +1,3 @@
-
 from dash import Dash, html, dcc, Input, Output
 import dash_mantine_components as dmc
 import plotly.express as px
@@ -49,12 +48,19 @@ app.layout = dmc.MantineProvider(html.Div([
             {"label": "Bottom 5 Products", "value": "Bottom 5"}
         ],
         value="Bottom 5",
-        color="#A465EC",
+        color="violet",
         size="sm",
         radius="md",
-        style={
-            "--sc-color": "#7950F2",
-            "--sc-label-color": "#FFFFFF"
+        styles={
+            "root": {
+                "backgroundColor": "#F0F1F3"
+            },
+            "indicator": {
+                "backgroundColor": "#7950F2"
+            },
+            "label": {
+                "fontWeight": 500
+            }
         }
     ),
 
