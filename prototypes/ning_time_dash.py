@@ -1,5 +1,6 @@
 from dash import Dash, html, dcc, Input, Output
 import plotly.graph_objects as go
+from calendar import month_name
 
 # Works both when run on its own (python ning_time_dash.py)
 # and when imported by app.py (from prototypes.ning_time_dash import ...)
@@ -14,6 +15,7 @@ except ImportError:
 
 # Load data once
 df = get_hourly_data()
+AVERAGE_COLOR = "#00796B"   # green = average revenue
 
 QUIET_COLOR = "#f4a261"   # orange = one of the quietest hours (promotion opportunity)
 BUSY_COLOR = "#6a51a3"    # purple = normal / busy hour
@@ -34,6 +36,7 @@ def create_hour_figure(selected_month="All", day_type="All days"):
         marker_color=colors,
         text=[f"£{v:,.0f}" for v in summary["revenue"]],
         textposition="outside",
+        cliponaxis=False,
         customdata=summary[["hour", "revenue", "transactions", "avg_basket"]].values,
         hovertemplate=(
             "<b>%{x} - %{customdata[0]:02d}:59</b><br>"
@@ -44,16 +47,37 @@ def create_hour_figure(selected_month="All", day_type="All days"):
         ),
     ))
 
-    # Average line for reference
+    # Average line (green, no text on the line itself)
     fig.add_hline(
         y=average,
         line_dash="dash",
-        line_color="#666666",
-        annotation_text=f"Average: £{average:,.0f}",
-        annotation_position="top left",
+        line_color=AVERAGE_COLOR,
+        line_width=2,
     )
 
-    month_text = "All Months" if selected_month == "All" else selected_month
+    # Average label in the top-right corner, above the bars,
+    # so it never overlaps the numbers on top of the bars
+        # Average label in a box, top-right corner above the bars
+    fig.add_annotation(
+        text=f"<b>- - Average: £{average:,.0f}</b>",
+        xref="paper", yref="paper",
+        x=1, y=1.02,
+        xanchor="right", yanchor="bottom",
+        showarrow=False,
+        font={"color": AVERAGE_COLOR, "size": 13},         # light green background
+        bordercolor="#000000", 
+        borderwidth=1.5,
+        borderpad=5,                # space between text and border
+    )
+
+    # Extra space above the tallest bar for its number
+    max_revenue = summary["revenue"].max()
+    fig.update_yaxes(range=[0, max_revenue * 1.15 if max_revenue > 0 else 1])
+
+    month_text = (
+        "All Months" if selected_month == "All"
+        else month_name[int(selected_month[-2:])]
+    )
     fig.update_layout(
         title=f"When Are Sales Lowest? Revenue by Hour ({month_text}, {day_type})",
         xaxis_title="Hour of Day",
