@@ -49,9 +49,13 @@ app.layout = dmc.MantineProvider(html.Div([
             {"label": "Bottom 5 Products", "value": "Bottom 5"}
         ],
         value="Bottom 5",
-        color="violet",
+        color="#A465EC",
         size="sm",
-        radius="md"
+        radius="md",
+        style={
+            "--sc-color": "#7950F2",
+            "--sc-label-color": "#FFFFFF"
+        }
     ),
 
     html.Br(),
