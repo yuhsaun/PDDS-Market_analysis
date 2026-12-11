@@ -481,4 +481,4 @@ def update_hour_chart(selected_date, day_type):
 
 # Run application
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=True, dev_tools_ui=False)
