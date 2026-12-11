@@ -1,5 +1,6 @@
 
 from dash import Dash, html, dcc, Input, Output
+import dash_mantine_components as dmc
 import plotly.express as px
 from datetime import datetime
 from prototypes.tina_revenue import get_revenue_data
@@ -19,7 +20,7 @@ app = Dash(__name__)
 
 
 # Dashboard layout
-app.layout = html.Div([
+app.layout = dmc.MantineProvider(html.Div([
 
     html.H2("2025 Monthly Product Revenue"),
 
@@ -41,14 +42,16 @@ app.layout = html.Div([
 
     html.Label("Product Ranking"),
 
-    dcc.Dropdown(
+    dmc.SegmentedControl(
         id="ranking-dropdown",
-        options=[
+        data=[
             {"label": "Top 5 Products", "value": "Top 5"},
             {"label": "Bottom 5 Products", "value": "Bottom 5"}
         ],
-        value="Top 5",
-        clearable=False
+        value="Bottom 5",
+        color="violet",
+        size="sm",
+        radius="md"
     ),
 
     html.Br(),
@@ -58,13 +61,13 @@ app.layout = html.Div([
         clear_on_unhover=True
     )
 
-])
+]))
 
 
 # Create revenue figure
 def create_revenue_figure(
     selected_month,
-    ranking="Top 5",
+    ranking="Bottom 5",
     hover_data=None
 ):
 
@@ -176,10 +179,16 @@ def create_revenue_figure(
 
         hovered_product = hover_data["points"][0]["y"]
 
-        opacity = [
-            1 if product == hovered_product else 0.2
-            for product in chart_df["product_name"]
-        ]
+        if hovered_product in chart_df["product_name"].values:
+
+            opacity = [
+                1 if product == hovered_product else 0.2
+                for product in chart_df["product_name"]
+            ]
+
+        else:
+
+            opacity = [1] * len(chart_df)
 
     else:
 

@@ -45,6 +45,7 @@ def format_month(month):
 # Build one summary box
 def make_card(title, value, note, value_color="#000000"):
     return html.Div([
+
         html.Div(
             title,
             style={"fontSize": "13px", "color": "#555555"}
@@ -70,6 +71,7 @@ def make_card(title, value, note, value_color="#000000"):
 
 # Initialize Dash
 app = Dash(__name__)
+server = app.server
 
 
 # Dashboard layout
@@ -134,17 +136,9 @@ app.layout = dmc.MantineProvider(html.Div([
             # Product Ranking Filter
             html.Div([
 
-                html.Label(
-                    "Product Ranking",
-                    style={
-                        "fontWeight": "bold",
-                        "fontSize": "14px"
-                    }
-                ),
-
-                dcc.Dropdown(
+                dmc.SegmentedControl(
                     id="ranking-dropdown",
-                    options=[
+                    data=[
                         {
                             "label": "Top 5 Products",
                             "value": "Top 5"
@@ -154,9 +148,10 @@ app.layout = dmc.MantineProvider(html.Div([
                             "value": "Bottom 5"
                         }
                     ],
-                    value="Top 5",
-                    clearable=False,
-                    style={"width": "250px"}
+                    value="Bottom 5",
+                    color="violet",
+                    size="sm",
+                    radius="md"
                 )
 
             ], style={
@@ -196,14 +191,24 @@ app.layout = dmc.MantineProvider(html.Div([
 
                 # Day filter for this chart
                 html.Div([
+
                     dcc.Dropdown(
                         id="hour-day-filter",
-                        options=[{"label": d, "value": d} for d in DAY_TYPES],
+                        options=[
+                            {"label": d, "value": d}
+                            for d in DAY_TYPES
+                        ],
                         value="All days",
                         clearable=False,
-                        style={"width": "140px", "fontSize": "13px"}
+                        style={
+                            "width": "140px",
+                            "fontSize": "13px"
+                        }
                     )
-                ], style={"padding": "10px 10px 0 10px"}),
+
+                ], style={
+                    "padding": "10px 10px 0 10px"
+                }),
 
                 dcc.Graph(
                     id="hour-chart"
@@ -301,16 +306,32 @@ def update_summary(selected_date):
 
     # Box 3: Quietest hour (best time for a promotion)
     hour_summary, hour_average = get_hour_summary(
-        hourly_df, selected_month, "All days", "revenue"
+        hourly_df,
+        selected_month,
+        "All days",
+        "revenue"
     )
-    quietest = hour_summary.loc[hour_summary["revenue"].idxmin()]
+
+    quietest = hour_summary.loc[
+        hour_summary["revenue"].idxmin()
+    ]
+
     hour = int(quietest["hour"])
 
     if hour_average > 0:
-        below = (hour_average - quietest["revenue"]) / hour_average * 100
-        quiet_note = (f"£{quietest['revenue']:,.2f} revenue · "
-                      f"{below:.0f}% below the hourly average ({period})")
+
+        below = (
+            (hour_average - quietest["revenue"])
+            / hour_average
+        ) * 100
+
+        quiet_note = (
+            f"£{quietest['revenue']:,.2f} revenue · "
+            f"{below:.0f}% below the hourly average ({period})"
+        )
+
     else:
+
         quiet_note = f"No sales data ({period})"
 
     box3 = make_card(
@@ -394,7 +415,6 @@ def update_dashboard(selected_date):
 
     heatmap_fig = create_heatmap_figure(selected_month)
 
-
     # Market Basket Heatmap
     heatmap_fig.update_layout(
         height=470,
@@ -427,7 +447,6 @@ def update_dashboard(selected_date):
         selector={"type": "heatmap"}
     )
 
-
     return heatmap_fig
 
 
@@ -441,7 +460,10 @@ def update_hour_chart(selected_date, day_type):
 
     selected_month = month_from_date(selected_date)
 
-    hour_fig = create_hour_figure(selected_month, day_type)
+    hour_fig = create_hour_figure(
+        selected_month,
+        day_type
+    )
 
     hour_fig.update_layout(
         height=300,
