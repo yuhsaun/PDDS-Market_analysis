@@ -1,8 +1,9 @@
 import dash
 dash._dash_renderer._set_react_version("19.2.4")
+
 from calendar import month_name
 import dash_mantine_components as dmc
-from dash import Dash, html, dcc, Input, Output
+from dash import Dash, html, dcc, Input, Output, ctx
 
 from prototypes.tina_revenue import get_revenue_data
 from prototypes.tina_revenue_dash import create_revenue_figure
@@ -30,6 +31,23 @@ CARD_STYLE = {
 }
 
 
+# Style of the ranking buttons
+def ranking_button_style(selected):
+
+    return {
+        "backgroundColor": "#7950F2" if selected else "#F0F1F3",
+        "color": "#FFFFFF" if selected else "#495057",
+        "border": "none",
+        "borderRadius": "8px",
+        "padding": "8px 12px",
+        "fontSize": "14px",
+        "fontFamily": "Arial, sans-serif",
+        "fontWeight": "500",
+        "cursor": "pointer",
+        "whiteSpace": "nowrap"
+    }
+
+
 # Turn calendar date into YYYY-MM
 def month_from_date(selected_date):
     if not selected_date:
@@ -44,11 +62,15 @@ def format_month(month):
 
 # Build one summary box
 def make_card(title, value, note, value_color="#000000"):
+
     return html.Div([
 
         html.Div(
             title,
-            style={"fontSize": "13px", "color": "#555555"}
+            style={
+                "fontSize": "13px",
+                "color": "#555555"
+            }
         ),
 
         html.Div(
@@ -63,7 +85,10 @@ def make_card(title, value, note, value_color="#000000"):
 
         html.Div(
             note,
-            style={"fontSize": "13px", "color": "#555555"}
+            style={
+                "fontSize": "13px",
+                "color": "#555555"
+            }
         )
 
     ], style=CARD_STYLE)
@@ -100,7 +125,10 @@ app.layout = dmc.MantineProvider(html.Div([
 
     html.Span(
         "  Pick a month, or clear it to see all months.",
-        style={"fontSize": "13px", "color": "#666666"}
+        style={
+            "fontSize": "13px",
+            "color": "#666666"
+        }
     ),
 
     html.Br(),
@@ -133,26 +161,38 @@ app.layout = dmc.MantineProvider(html.Div([
                 }
             ),
 
+            # Store selected product ranking
+            dcc.Store(
+                id="ranking-store",
+                data="Bottom 5"
+            ),
+
             # Product Ranking Filter
             html.Div([
 
-                dmc.SegmentedControl(
-                    id="ranking-dropdown",
-                    data=[
-                        {
-                            "label": "Top 5 Products",
-                            "value": "Top 5"
-                        },
-                        {
-                            "label": "Bottom 5 Products",
-                            "value": "Bottom 5"
-                        }
-                    ],
-                    value="Bottom 5",
-                    color="violet",
-                    size="sm",
-                    radius="md"
-                )
+                html.Div([
+
+                    html.Button(
+                        "Top 5 Products",
+                        id="top-5-button",
+                        n_clicks=0,
+                        style=ranking_button_style(False)
+                    ),
+
+                    html.Button(
+                        "Bottom 5 Products",
+                        id="bottom-5-button",
+                        n_clicks=0,
+                        style=ranking_button_style(True)
+                    )
+
+                ], style={
+                    "display": "inline-flex",
+                    "backgroundColor": "#F0F1F3",
+                    "borderRadius": "10px",
+                    "padding": "3px",
+                    "gap": "3px"
+                })
 
             ], style={
                 "padding": "0px 15px 5px 15px"
@@ -356,12 +396,37 @@ def update_summary(selected_date):
     ]
 
 
+# Update product ranking and button colors
+@app.callback(
+    Output("ranking-store", "data"),
+    Output("top-5-button", "style"),
+    Output("bottom-5-button", "style"),
+    Input("top-5-button", "n_clicks"),
+    Input("bottom-5-button", "n_clicks")
+)
+def update_ranking(top_clicks, bottom_clicks):
+
+    if ctx.triggered_id == "top-5-button":
+
+        ranking = "Top 5"
+
+    else:
+
+        ranking = "Bottom 5"
+
+    return (
+        ranking,
+        ranking_button_style(ranking == "Top 5"),
+        ranking_button_style(ranking == "Bottom 5")
+    )
+
+
 # Update revenue chart
 @app.callback(
     Output("revenue-chart", "figure"),
     Output("revenue-section-title", "children"),
     Input("date-picker", "value"),
-    Input("ranking-dropdown", "value"),
+    Input("ranking-store", "data"),
     Input("revenue-chart", "hoverData")
 )
 def update_revenue(selected_date, ranking, hover_data):
@@ -371,6 +436,7 @@ def update_revenue(selected_date, ranking, hover_data):
     # Update title according to selected month
     if selected_month == "All":
         period = "All Months"
+
     else:
         period = format_month(selected_month)
 
